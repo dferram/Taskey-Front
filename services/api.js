@@ -173,6 +173,21 @@ export async function generarCodigoVinculacion(token, hijoId) {
     return data;
 }
 
+// Login del hijo (vincula el dispositivo usando el codigo generado por el padre)
+export async function loginHijo(codigo) {
+    // Hace una peticion POST a la API para iniciar sesión con el código de vinculación
+    const response = await fetch(`${API_URL}/auth_hijos/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigo }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+        throw new Error(data.detail || "Código inválido o expirado");
+    }
+    return data;
+}
+
 // Obtener perfil del hijo
 export async function obtenerPerfilHijo(token) {
     // Hace una peticion GET a la API para obtener el perfil del hijo
@@ -238,6 +253,47 @@ export async function eliminarTarea(token, tareaId) {
     });
     if (!response.ok) throw new Error("Error al eliminar tarea");
     return true;
+}
+
+// Listar las tareas asignadas al hijo autenticado
+export async function listarTareasHijo(token) {
+    const response = await fetch(`${API_URL}/tareas/mis-tareas`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Error al obtener tus tareas");
+    return data;
+}
+
+// Cambiar el estado de una asignacion (uso del padre: confirmar/verificar)
+export async function cambiarEstadoAsignacion(token, assignmentId, estado) {
+    const response = await fetch(`${API_URL}/tareas/asignaciones/${assignmentId}/estado`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: estado })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Error al actualizar el estado de la tarea");
+    return data;
+}
+
+// Cambiar el estado de una asignacion (uso del hijo: en progreso/completada)
+export async function cambiarEstadoAsignacionHijo(token, assignmentId, estado, evidencia_foto) {
+    const response = await fetch(`${API_URL}/tareas/asignaciones/${assignmentId}/estado/child`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: estado, ...(evidencia_foto ? { evidencia_foto } : {}) })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Error al actualizar el estado de la tarea");
+    return data;
 }
 
 export async function asignarTarea(token, tareaId, childId) {
@@ -318,3 +374,32 @@ export async function marcarNotificacionesLeidas(token, notificacionIds) {
     if (!response.ok) throw new Error(data.detail || "Error al marcar como leídas");
     return data;
 }
+
+export async function apiRequest(token, path, options = {}) {
+    if (!API_URL) throw new Error('No está configurada la dirección del servidor');
+    if (!token) throw new Error('Inicia sesión para continuar');
+    const response = await fetch(`${API_URL}${path}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers },
+    });
+    if (response.status === 204) return null;
+    const data = await response.json();
+    if (!response.ok) {
+        const detail = data.detail;
+        throw new Error(typeof detail === 'string' ? detail : 'No se pudo completar la solicitud');
+    }
+    return data;
+}
+export const desasignarTarea = (token, id) => apiRequest(token, `/tareas/asignaciones/${id}`, { method: 'DELETE' });
+export const obtenerResumenHijo = token => apiRequest(token, '/actividad/mi-resumen');
+export const obtenerRecompensasHijo = token => apiRequest(token, '/actividad/mis-recompensas');
+export const obtenerLogrosHijo = token => apiRequest(token, '/actividad/mis-logros');
+export const obtenerProgresoMensual = token => apiRequest(token, '/actividad/mi-progreso-mensual');
+export const obtenerAvatares = token => apiRequest(token, '/actividad/avatares');
+export const guardarAvatar = (token, avatar_id) => apiRequest(token, '/actividad/mi-avatar', { method: 'PUT', body: JSON.stringify({ avatar_id }) });
+export const obtenerCatalogoApps = token => apiRequest(token, '/policies/catalogo/apps');
+// Botón "bloquear ya" del padre: activa/desactiva el bloqueo inmediato del dispositivo
+export const cambiarBloqueo = (token, childId, blocked_now) => apiRequest(token, `/policies/${childId}/bloqueo`, { method: 'PUT', body: JSON.stringify({ blocked_now }) });
+// Endpoints del agente del dispositivo hijo (bloqueo nativo)
+export const obtenerPoliticaHijo = token => apiRequest(token, '/actividad/mi-politica');
+export const reportarConsumo = (token, event_id, minutes) => apiRequest(token, '/actividad/consumo', { method: 'POST', body: JSON.stringify({ event_id, minutes }) });

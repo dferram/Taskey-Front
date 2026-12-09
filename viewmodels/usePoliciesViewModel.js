@@ -18,6 +18,7 @@ export function usePoliciesViewModel() {
       const data = await PoliciesRepository.getPolicy(token, childId);
       setPolicy(data);
     } catch (err) {
+      setPolicy(null);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -42,5 +43,23 @@ export function usePoliciesViewModel() {
     }
   };
 
-  return { policy, loading, error, fetchPolicy, updatePolicy };
+  const setBlocked = async (childId, blocked) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await AuthRepository.getParentToken();
+      if (!token) throw new Error("No token");
+
+      const data = await PoliciesRepository.setBlocked(token, childId, blocked);
+      setPolicy(data);
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { policy, loading, error, fetchPolicy, updatePolicy, setBlocked };
 }
