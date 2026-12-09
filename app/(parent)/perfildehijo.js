@@ -33,7 +33,7 @@ export default function PerfilDeHijo() {
     // ViewModel logic
     const { hijos: children, loading: loadingHijos, error: hijosError, fetchHijos } = useHijosViewModel();
     const { tareas, fetchTareas, loading: loadingTareas, error: tareasError } = useTareasViewModel();
-    const { policy, fetchPolicy, loading: loadingPolicy, error: policyError } = usePoliciesViewModel();
+    const { policy, fetchPolicy, setBlocked, loading: loadingPolicy, error: policyError } = usePoliciesViewModel();
 
     useFocusEffect(
         useCallback(() => {
@@ -88,6 +88,15 @@ export default function PerfilDeHijo() {
 
     const handleSwitchChild = (child) => {
         setSelectedChildId(child.id);
+    };
+
+    const handleToggleBloqueo = async () => {
+        if (!currentChild?.id || !policy) return;
+        try {
+            await setBlocked(currentChild.id, !policy.blocked_now);
+        } catch (e) {
+            // El error ya se muestra via policyError en BackendState
+        }
     };
 
     // Obtener texto de vinculación
@@ -267,6 +276,29 @@ export default function PerfilDeHijo() {
                         })}
                     >
                         <Text style={styles.editSleepButtonText}>Editar</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {/* Bloqueo inmediato del dispositivo */}
+                <Text style={[styles.sectionTitle, { marginTop: 25 }]}>Bloqueo del dispositivo</Text>
+                <View style={styles.sleepCard}>
+                    <View style={styles.sleepInfo}>
+                        <Ionicons
+                            name={policy?.blocked_now ? 'lock-closed' : 'lock-open-outline'}
+                            size={20}
+                            color={policy?.blocked_now ? '#F87171' : '#84CC16'}
+                            style={{ marginRight: 8 }}
+                        />
+                        <Text style={styles.blockStatusText}>
+                            {policy?.blocked_now ? 'Dispositivo bloqueado' : 'Dispositivo desbloqueado'}
+                        </Text>
+                    </View>
+                    <TouchableOpacity
+                        style={[styles.editSleepButton, !policy?.blocked_now && styles.blockNowButton]}
+                        onPress={handleToggleBloqueo}
+                        disabled={loadingPolicy || !policy}
+                    >
+                        <Text style={styles.editSleepButtonText}>{policy?.blocked_now ? 'Desbloquear' : 'Bloquear ya'}</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -623,5 +655,13 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontFamily: Fonts.figtreebold,
         fontWeight: 'bold',
+    },
+    blockStatusText: {
+        fontSize: 14,
+        fontFamily: Fonts.figtreeRegular,
+        color: Colors.black,
+    },
+    blockNowButton: {
+        backgroundColor: '#F87171',
     },
 });

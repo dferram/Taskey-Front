@@ -1,3 +1,7 @@
+jest.mock('expo-constants', () => ({
+  expoConfig: { extra: { API_URL: 'https://api.test' } },
+}));
+
 import { loginHijo, cambiarEstadoAsignacion, cambiarEstadoAsignacionHijo, listarTareasHijo } from '../../services/api';
 
 function mockFetchOnce(body, ok = true, status = ok ? 200 : 400) {
@@ -92,4 +96,49 @@ it('envía evidencia persistible junto con el estado', async () => {
   await cambiarEstadoAsignacionHijo('token', 'a1', 'completed', 'data:image/jpeg;base64,YWJj');
   const [, options] = global.fetch.mock.calls[0];
   expect(JSON.parse(options.body)).toEqual({ status: 'completed', evidencia_foto: 'data:image/jpeg;base64,YWJj' });
+});
+
+describe('services/api.js - bloqueo de dispositivo', () => {
+  afterEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it('cambiarBloqueo PUTs blocked_now al endpoint /bloqueo del hijo', async () => {
+    const { cambiarBloqueo } = require('../../services/api');
+    mockFetchOnce({ id: 'p1', blocked_now: true });
+
+    const result = await cambiarBloqueo('token-padre', 'child-1', true);
+
+    const [url, options] = global.fetch.mock.calls[0];
+    expect(url).toContain('/policies/child-1/bloqueo');
+    expect(options.method).toBe('PUT');
+    expect(JSON.parse(options.body)).toEqual({ blocked_now: true });
+    expect(result.blocked_now).toBe(true);
+  });
+
+  it('obtenerPoliticaHijo llama GET /actividad/mi-politica', async () => {
+    const { obtenerPoliticaHijo } = require('../../services/api');
+    mockFetchOnce({ blocked_now: false, sin_minutos: true, apps_bloqueadas: [] });
+
+    const result = await obtenerPoliticaHijo('token-hijo');
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/actividad/mi-politica'),
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer token-hijo' }) })
+    );
+    expect(result.sin_minutos).toBe(true);
+  });
+
+  it('reportarConsumo POSTs event_id y minutes a /actividad/consumo', async () => {
+    const { reportarConsumo } = require('../../services/api');
+    mockFetchOnce({ saldo_minutos: 10, sin_minutos: false, duplicado: false });
+
+    const result = await reportarConsumo('token-hijo', 'evt-uuid', 5);
+
+    const [url, options] = global.fetch.mock.calls[0];
+    expect(url).toContain('/actividad/consumo');
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body)).toEqual({ event_id: 'evt-uuid', minutes: 5 });
+    expect(result.saldo_minutos).toBe(10);
+  });
 });
