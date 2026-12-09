@@ -398,3 +398,8 @@ export const obtenerProgresoMensual = token => apiRequest(token, '/actividad/mi-
 export const obtenerAvatares = token => apiRequest(token, '/actividad/avatares');
 export const guardarAvatar = (token, avatar_id) => apiRequest(token, '/actividad/mi-avatar', { method: 'PUT', body: JSON.stringify({ avatar_id }) });
 export const obtenerCatalogoApps = token => apiRequest(token, '/policies/catalogo/apps');
+// Botón "bloquear ya" del padre: activa/desactiva el bloqueo inmediato del dispositivo
+export const cambiarBloqueo = (token, childId, blocked_now) => apiRequest(token, `/policies/${childId}/bloqueo`, { method: 'PUT', body: JSON.stringify({ blocked_now }) });
+// Endpoints del agente del dispositivo hijo (bloqueo nativo)
+export const obtenerPoliticaHijo = token => apiRequest(token, '/actividad/mi-politica');
+export const reportarConsumo = (token, event_id, minutes) => apiRequest(token, '/actividad/consumo', { method: 'POST', body: JSON.stringify({ event_id, minutes }) });

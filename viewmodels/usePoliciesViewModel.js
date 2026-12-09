@@ -43,5 +43,23 @@ export function usePoliciesViewModel() {
     }
   };
 
-  return { policy, loading, error, fetchPolicy, updatePolicy };
+  const setBlocked = async (childId, blocked) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await AuthRepository.getParentToken();
+      if (!token) throw new Error("No token");
+
+      const data = await PoliciesRepository.setBlocked(token, childId, blocked);
+      setPolicy(data);
+      return data;
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { policy, loading, error, fetchPolicy, updatePolicy, setBlocked };
 }
