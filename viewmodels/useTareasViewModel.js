@@ -17,6 +17,7 @@ export const useTareasViewModel = () => {
       const data = await TareasRepository.getTareas(token);
       setTareas(data);
     } catch (err) {
+      setTareas([]);
       setError(err.message);
     } finally {
       setLoading(false);
@@ -103,7 +104,37 @@ export const useTareasViewModel = () => {
     }
   };
 
+  const cambiarEstadoAsignacion = async (assignmentId, estado) => {
+    setError(null);
+    try {
+      const token = await AuthRepository.getParentToken();
+      if (!token) throw new Error('No token found');
+
+      const data = await TareasRepository.cambiarEstadoAsignacion(token, assignmentId, estado);
+
+      setTareas(prev => prev.map(t => ({
+        ...t,
+        assignments: (t.assignments || []).map(a => a.id === assignmentId ? { ...a, ...data } : a),
+      })));
+
+      return { success: true, data };
+    } catch (err) {
+      setError(err.message);
+      return { success: false, error: err.message };
+    }
+  };
+
+  const desasignarTarea = async (id) => {
+    try {
+      const token = await AuthRepository.getParentToken();
+      await TareasRepository.desasignarTarea(token, id);
+      setTareas(prev => prev.map(t => ({ ...t, assignments: (t.assignments || []).filter(a => a.id !== id) })));
+      return { success: true };
+    } catch (err) { return { success: false, error: err.message }; }
+  };
+
   return {
+    desasignarTarea,
     tareas,
     loading,
     error,
@@ -111,6 +142,7 @@ export const useTareasViewModel = () => {
     crearTarea,
     editarTarea,
     eliminarTarea,
-    asignarTarea
+    asignarTarea,
+    cambiarEstadoAsignacion
   };
 };

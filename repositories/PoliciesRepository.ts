@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEYS } from '../storage/keys';
-import { obtenerPolitica, editarPolitica } from '../services/api';
+import { obtenerPolitica, editarPolitica, cambiarBloqueo } from '../services/api';
 import { DevicePolicy } from '../models/DevicePolicy';
 
 export const PoliciesRepository = {
@@ -18,13 +18,7 @@ export const PoliciesRepository = {
 
       return policyAPI;
     } catch (error) {
-      console.warn("Fallo API obtenerPolitica, fallback local:", error);
-      const localDataStr = await AsyncStorage.getItem(STORAGE_KEYS.POLICIES);
-      if (localDataStr) {
-        const localData = JSON.parse(localDataStr);
-        return localData[childId] || null;
-      }
-      return null;
+      throw error;
     }
   },
 
@@ -34,6 +28,19 @@ export const PoliciesRepository = {
       const res = await editarPolitica(token, childId, payload);
       
       // Actualizar caché
+      const localDataStr = await AsyncStorage.getItem(STORAGE_KEYS.POLICIES) || "{}";
+      const localData = JSON.parse(localDataStr);
+      localData[childId] = res;
+      await AsyncStorage.setItem(STORAGE_KEYS.POLICIES, JSON.stringify(localData));
+
+      return res;
+  },
+
+  setBlocked: async (token: string, childId: string, blocked: boolean): Promise<DevicePolicy> => {
+      if (!token) throw new Error("No token");
+
+      const res = await cambiarBloqueo(token, childId, blocked);
+
       const localDataStr = await AsyncStorage.getItem(STORAGE_KEYS.POLICIES) || "{}";
       const localData = JSON.parse(localDataStr);
       localData[childId] = res;
